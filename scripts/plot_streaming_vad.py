@@ -33,7 +33,7 @@ def font(size, bold=False):
     return ImageFont.truetype(f"/usr/share/fonts/truetype/dejavu/{name}", size)
 
 
-def plot(result_path, audio_path, output_path):
+def plot(result_path, audio_path, output_path, threshold=0.5):
     result = json.loads(Path(result_path).read_text(encoding="utf-8"))
     samples, sample_rate = read_audio(audio_path)
     steps = result["steps"]
@@ -67,12 +67,12 @@ def plot(result_path, audio_path, output_path):
 
     draw.rectangle((left, top, width - right, top + probability_height), fill="#f8fafc", outline="#cbd5e1", width=2)
     for index, value in enumerate(probabilities):
-        if value >= 0.5:
+        if value >= threshold:
             start = 0 if index == 0 else (times[index - 1] + times[index]) / 2
             end = duration if index == len(times) - 1 else (times[index] + times[index + 1]) / 2
             draw.rectangle((x(start), top, x(end), top + probability_height), fill="#e8f5eb")
-    draw.line((left, probability_y(0.5), width - right, probability_y(0.5)), fill="#ef4444", width=2)
-    draw.text((width - right - 160, probability_y(0.5) - 25), "threshold 0.5", fill="#b91c1c", font=normal)
+    draw.line((left, probability_y(threshold), width - right, probability_y(threshold)), fill="#ef4444", width=2)
+    draw.text((width - right - 160, probability_y(threshold) - 25), f"threshold {threshold:g}", fill="#b91c1c", font=normal)
     points = [(x(time), probability_y(value)) for time, value in zip(times, probabilities)]
     draw.line(points, fill="#2563eb", width=3)
     for point_x, point_y in points:
@@ -98,7 +98,7 @@ def plot(result_path, audio_path, output_path):
     for value in (-1, 0, 1):
         draw.text((left - 58, waveform_y(value) - 9), f"{value:+.0f}", fill="#334155", font=normal)
 
-    draw.text((left, height - 42), "Green = true (probability ≥ 0.5) · blue dots = one decision every 160 ms", fill="#475569", font=normal)
+    draw.text((left, height - 42), f"Green = true (probability ≥ {threshold:g}) · blue dots = one decision every 160 ms", fill="#475569", font=normal)
     draw.text((width - right - 100, height - 42), f"{duration:.3f} s", fill="#475569", font=normal)
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     image.save(output_path)
@@ -109,8 +109,11 @@ def main():
     parser.add_argument("result", type=Path, help="Streaming result JSON")
     parser.add_argument("audio", type=Path, help="Source WAV file")
     parser.add_argument("--output", type=Path, required=True, help="Output PNG path")
+    parser.add_argument("--threshold", type=float, default=0.5, help="True/false threshold (default: 0.5)")
     args = parser.parse_args()
-    plot(args.result, args.audio, args.output)
+    if not 0 <= args.threshold <= 1:
+        parser.error("--threshold must be between 0 and 1")
+    plot(args.result, args.audio, args.output, args.threshold)
     print(args.output)
 
 
