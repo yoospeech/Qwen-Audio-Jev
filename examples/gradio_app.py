@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 import gradio as gr
+import soundfile as sf
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,6 +23,17 @@ def parse_json(raw, label):
         raise gr.Error(f"{label} must be valid JSON: {exc.msg}") from exc
 
 
+def save_audio(value, path):
+    """Normalize Gradio's (sample_rate, samples) input to a real WAV file."""
+    if isinstance(value, tuple) and len(value) == 2:
+        sample_rate, samples = value
+        sf.write(path, samples, int(sample_rate), subtype="PCM_16")
+        return str(path)
+    if isinstance(value, str):
+        return value
+    raise gr.Error("Audio input could not be decoded. Please upload a WAV file or record again.")
+
+
 def decide(task, question, criteria, score_values, audio_0, audio_1, checkpoint, variant, cpu, streaming):
     if not question.strip() or not audio_0 or not checkpoint.strip():
         raise gr.Error("Question, checkpoint, and Audio 0 are required.")
@@ -31,17 +43,19 @@ def decide(task, question, criteria, score_values, audio_0, audio_1, checkpoint,
         raise gr.Error("Streaming currently supports Noul or Score, not Choice.")
     if streaming and audio_1:
         raise gr.Error("Streaming accepts only Audio 0.")
-    request = {
-        "task": task, "question_id": "gradio", "question": question,
-        "criteria": parse_json(criteria, "Criteria"),
-        "audio": [audio_0] + ([audio_1] if audio_1 else []),
-    }
-    if streaming:
-        request["streaming"] = True
-        request["pad_final_chunk"] = True
-    if task == "score" and score_values.strip():
-        request["score_values"] = parse_json(score_values, "Score values")
     with tempfile.TemporaryDirectory(prefix="jev-gradio-") as work:
+        audio = [save_audio(audio_0, Path(work) / "audio_0.wav")]
+        if audio_1:
+            audio.append(save_audio(audio_1, Path(work) / "audio_1.wav"))
+        request = {
+            "task": task, "question_id": "gradio", "question": question,
+            "criteria": parse_json(criteria, "Criteria"), "audio": audio,
+        }
+        if streaming:
+            request["streaming"] = True
+            request["pad_final_chunk"] = True
+        if task == "score" and score_values.strip():
+            request["score_values"] = parse_json(score_values, "Score values")
         input_path, output_path = Path(work) / "request.json", Path(work) / "result.json"
         input_path.write_text(json.dumps(request), encoding="utf-8")
         command = [sys.executable, "-m", "qwen_audio_jev.cli", "--input", str(input_path),
@@ -67,8 +81,8 @@ def build_demo(checkpoint="", cpu=True):
                 cpu_box = gr.Checkbox(cpu, label="Run Tiny on CPU")
                 streaming_box = gr.Checkbox(False, label="Streaming (one result every 160 ms)")
             with gr.Column(scale=1):
-                audio_0 = gr.Audio(label="Audio 0", type="filepath", sources=["upload", "microphone"])
-                audio_1 = gr.Audio(label="Audio 1 (reference/comparison)", type="filepath", sources=["upload", "microphone"])
+                audio_0 = gr.Audio(label="Audio 0", type="numpy", sources=["upload", "microphone"])
+                audio_1 = gr.Audio(label="Audio 1 (reference/comparison)", type="numpy", sources=["upload", "microphone"])
                 run = gr.Button("Decide", variant="primary")
         output = gr.Code(label="Decision result", language="json")
         run.click(decide, [task, question, criteria, score_values, audio_0, audio_1, checkpoint_box, variant, cpu_box, streaming_box], output)
