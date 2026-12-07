@@ -1,0 +1,23 @@
+{
+  "noul_streaming_speech_activity": {
+    "task": "noul",
+    "question": "Is human speech active now?",
+    "criteria": {
+      "true": "Human speech is active.",
+      "false": "No human speech is active."
+    },
+    "streaming": true,
+    "pad_final_chunk": true
+  },
+  "choice_food": {
+    "task": "choice",
+    "question": "Which food is mentioned in audio_0?",
+    "criteria": ["pizza", "stew", "coffee"]
+  },
+  "score_restaurant_noise": {
+    "task": "score",
+    "question": "How noisy is the restaurant environment in audio_0?",
+    "criteria": ["Very quiet", "Quiet", "Moderate", "Noisy", "Very noisy"],
+    "score_values": [1, 2, 3, 4, 5]
+  }
+}
