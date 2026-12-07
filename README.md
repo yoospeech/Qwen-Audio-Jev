@@ -282,6 +282,20 @@ For additional inference patterns, see [batch requests](examples/README.md#batch
 the [Python API](examples/README.md#python), and
 [waveform-packet input](examples/README.md#waveform-packets-in-python).
 
+### Local Gradio UI
+
+```bash
+python -m pip install -r requirements/ui.txt
+python examples/gradio_app.py --checkpoint "$JEV_CHECKPOINT" --gpus 0
+```
+
+Open `http://127.0.0.1:7860`, choose `choice`, `noul`, or `score`, then add the
+question, JSON criteria, and audio. Use `--gpus 1` for a CUDA GPU or `--share`
+for a temporary public link.
+
+For Tiny time-by-time output, enable **Streaming** in the UI and use a Noul or
+Score task. The result contains one decision per 160 ms of audio in `steps`.
+
 ### FunASR AutoModel
 
 For applications built with FunASR, use `funasr.AutoModel` to load a local Jev
